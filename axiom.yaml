@@ -1,0 +1,41 @@
+name: christiangeorgelucas/dicom-tools
+version: 0.1.0
+language: python
+description: Composable Axiom nodes for deterministic, offline DICOM (Digital Imaging and Communications in Medicine, the medical-imaging FILE format — distinct from clinical data-exchange standards like FHIR/HL7v2) processing, wrapping pydicom (MIT, zero required dependencies). Parses a raw DICOM file's full header into structured data elements plus convenience fields (patient/study/series/instance identifiers, modality, transfer syntax), reports image-plane geometry (rows/columns/pixel spacing/window center-width/rescale) without ever touching pixel data, groups a batch of files into their study/series/instance hierarchy, flags PII/PHI-bearing elements against the DICOM PS3.15 Basic Application Level Confidentiality Profile attribute table, de-identifies/anonymizes a file per that same profile, validates DICOM well-formedness, round-trips a dataset to/from the DICOM JSON Model (PS3.18 Annex F), and looks up any tag/keyword in the standard data dictionary. Offline and stateless throughout — no network calls, no persistence. Every node caps input size defensively and returns a structured error field on malformed input rather than crashing.
+nodes:
+    - name: ParseDicomMetadata
+      description: Parse a raw DICOM file's header into every top-level data element (tag, dictionary keyword, VR, string-rendered value) plus convenience fields for the attributes callers ask for most — SOPClassUID/SOPInstanceUID/StudyInstanceUID/SeriesInstanceUID, Modality, PatientID, Manufacturer, TransferSyntaxUID, and the implicit/explicit-VR + endianness the file was encoded with. Sequence (SQ) elements are reported by tag/keyword with is_sequence=true but their nested items are not recursively expanded (use a dedicated DICOM viewer for deep structured-report trees). Pixel data (7FE0,0010) is reported as present by tag only — its bytes are never included in the output. Malformed input (not a parseable DICOM stream, empty bytes, truncated file) returns a structured error in the error field rather than crashing.
+      input: DicomFile
+      output: DicomMetadata
+    - name: GetImageGeometry
+      description: Report a DICOM instance's image-plane and pixel geometry — Modality, Rows, Columns, BitsAllocated/BitsStored, PixelRepresentation, PhotometricInterpretation, PixelSpacing, SliceThickness, WindowCenter/WindowWidth, RescaleSlope/RescaleIntercept, and NumberOfFrames — WITHOUT decoding or returning any pixel data. has_pixel_data reports whether a PixelData element is present at all. A file with no PixelData or missing geometry tags returns zero/empty values for those fields plus has_pixel_data=false, not an error; only a file that fails to parse as DICOM at all returns a structured error.
+      input: DicomFile
+      output: ImageGeometry
+    - name: BuildDicomHierarchy
+      description: Group a batch of raw DICOM files into their Study -> Series -> Instance tree (StudyInstanceUID/SeriesInstanceUID/SOPInstanceUID plus StudyDate/StudyDescription, SeriesNumber/SeriesDescription/Modality, InstanceNumber), the way a PACS worklist would. Files that fail to parse are skipped and reported by index in errors rather than aborting the whole batch. Capped at 200 files and 25 MiB of total input bytes per call — an over-cap request returns a structured error listing the cap that was hit instead of allocating unbounded memory.
+      input: DicomFileList
+      output: DicomHierarchy
+    - name: FlagPhiTags
+      description: Scan a DICOM file's header against the DICOM PS3.15 Basic Application Level Confidentiality Profile's standard attribute table and report every present element that the profile classifies as PII/PHI-bearing — its tag, keyword, VR, current value, a category (patient_identity, dates, physician, institution, device, uid, free_text), and the profile's recommended action (remove/replace/clean). contains_phi is true whenever at least one such element is present with a non-empty value. This is a detector only — it does not modify the file (see DeidentifyDicom). Malformed input returns a structured error rather than crashing.
+      input: DicomFile
+      output: PHIFlagsReport
+    - name: DeidentifyDicom
+      description: Apply the DICOM PS3.15 Basic Application Level Confidentiality Profile to a file — by default, PHI-bearing elements (patient identity, dates, physician/institution names, device identifiers, free-text comment fields) are removed, and UIDs (StudyInstanceUID/SeriesInstanceUID/SOPInstanceUID/FrameOfReferenceUID) are replaced with a deterministic derived UID (a stable hash of the original under a private root, so the SAME input always yields the SAME de-identified UIDs — safe to call more than once for the same execution). Set options.keep_dates=true to retain date/time elements as-is instead of removing them (useful when longitudinal timing must be preserved and re-identification risk from dates alone is accepted); options.retain_device_identity=true keeps Manufacturer/ManufacturerModelName/DeviceSerialNumber instead of removing them. Returns the de-identified file bytes plus the list of tags removed and tags replaced. Malformed input returns a structured error rather than crashing.
+      input: DeidentifyRequest
+      output: DeidentifyResult
+    - name: ValidateDicomFile
+      description: Check whether bytes form a well-formed DICOM Part 10 file — the 128-byte preamble and "DICM" magic (has_preamble/has_dicm_magic; a "meta-less" bare dataset without them can still parse and be flagged separately), that the stream decodes without error, and that the mandatory identifying elements (SOPClassUID, SOPInstanceUID, StudyInstanceUID, SeriesInstanceUID) are present. is_valid is true only when the file parses AND none of those required tags are missing; every problem found is listed in errors/missing_required_tags rather than raising.
+      input: DicomFile
+      output: ValidationResult
+    - name: ConvertDicomToJson
+      description: Convert a DICOM file's dataset into the DICOM JSON Model (PS3.18 Annex F) — the standard tag-keyed JSON representation used by DICOMweb (QIDO-RS/WADO-RS) APIs. Round-trips losslessly with ConvertJsonToDicom for a well-formed dataset. Malformed input returns a structured error in the error field rather than crashing.
+      input: DicomFile
+      output: DicomJsonResult
+    - name: ConvertJsonToDicom
+      description: Convert a DICOM JSON Model (PS3.18 Annex F) document — as produced by ConvertDicomToJson or a DICOMweb QIDO-RS/WADO-RS response — back into a DICOM Part 10 file's bytes. Malformed or non-conformant JSON returns a structured error in the error field rather than crashing.
+      input: JsonInput
+      output: DicomBytesResult
+    - name: LookupDicomTag
+      description: Look up one DICOM tag or dictionary keyword in the standard PS3.6 data dictionary — accepts "0010,0010", "(0010,0010)", or a keyword like "PatientName" — and returns its canonical tag, keyword, VR, human-readable name, and whether it is a retired attribute. found=false for an unrecognized tag/keyword (private-vendor tags outside the standard dictionary are not an error, just not found).
+      input: TagQuery
+      output: TagInfo

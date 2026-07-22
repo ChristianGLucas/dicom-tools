@@ -1,0 +1,179 @@
+// This file defines the data contracts (messages) for your Axiom package.
+// Every node's --input and --output refers to a message defined here.
+//
+// Run `axiom create message <Name>` to scaffold a new message below.
+// Run `axiom generate` to compile these definitions into language bindings in gen/.
+//
+// DOCUMENTATION
+//   Comments written directly above a message or field declaration are extracted
+//   automatically at publish time and shown in the Axiom registry as documentation.
+//   Write your descriptions there — no separate doc files needed.
+//
+//   Leading comment  (no blank line before the declaration) → registry description ✓
+//   Detached comment (blank line before the declaration)    → ignored by registry  ✗
+//
+// This file is yours to edit. Axiom only appends new message blocks — it never
+// overwrites or removes content you have written.
+
+syntax = "proto3";
+
+package christiangeorgelucas.dicom_tools;
+
+// Canonical input envelope: a single raw DICOM file (Part 10 file-meta preamble
+// optional — bare "meta-less" datasets used in some PACS exports are also accepted).
+message DicomFile {
+  bytes data = 1;
+}
+
+// One decoded data element from a DICOM dataset.
+message DicomElement {
+  string tag = 1;
+  string keyword = 2;
+  string vr = 3;
+  string value = 4;
+  bool is_private = 5;
+  bool is_sequence = 6;
+}
+
+// Full structured metadata for one DICOM instance: every top-level data element
+// plus convenience fields for the attributes callers ask for most.
+message DicomMetadata {
+  repeated DicomElement elements = 1;
+  string sop_class_uid = 2;
+  string sop_instance_uid = 3;
+  string study_instance_uid = 4;
+  string series_instance_uid = 5;
+  string modality = 6;
+  string patient_id = 7;
+  string manufacturer = 8;
+  string transfer_syntax_uid = 9;
+  bool is_implicit_vr = 10;
+  bool is_little_endian = 11;
+  string error = 12;
+}
+
+// Image-plane / pixel-geometry attributes only — never the pixel data itself.
+message ImageGeometry {
+  string modality = 1;
+  int32 rows = 2;
+  int32 columns = 3;
+  int32 bits_allocated = 4;
+  int32 bits_stored = 5;
+  int32 pixel_representation = 6;
+  string photometric_interpretation = 7;
+  repeated double pixel_spacing = 8;
+  double slice_thickness = 9;
+  repeated double window_center = 10;
+  repeated double window_width = 11;
+  double rescale_slope = 12;
+  double rescale_intercept = 13;
+  int32 number_of_frames = 14;
+  bool has_pixel_data = 15;
+  string error = 16;
+}
+
+// A batch of raw DICOM files to be grouped into their study/series/instance tree.
+message DicomFileList {
+  repeated bytes files = 1;
+}
+
+message Instance {
+  string sop_instance_uid = 1;
+  int32 instance_number = 2;
+}
+
+message Series {
+  string series_instance_uid = 1;
+  string series_number = 2;
+  string series_description = 3;
+  string modality = 4;
+  repeated Instance instances = 5;
+}
+
+message Study {
+  string study_instance_uid = 1;
+  string study_date = 2;
+  string study_description = 3;
+  repeated Series series = 4;
+}
+
+// The study -> series -> instance hierarchy built from a batch of files.
+message DicomHierarchy {
+  repeated Study studies = 1;
+  int32 files_processed = 2;
+  repeated string errors = 3;
+}
+
+// One PHI/PII-bearing element found by scanning against the DICOM PS3.15
+// Basic Application Level Confidentiality Profile attribute table.
+message PHITag {
+  string tag = 1;
+  string keyword = 2;
+  string vr = 3;
+  string value = 4;
+  string category = 5;
+  string action = 6;
+}
+
+message PHIFlagsReport {
+  repeated PHITag phi_tags = 1;
+  bool contains_phi = 2;
+  int32 total_elements_scanned = 3;
+  string error = 4;
+}
+
+// Options tuning the de-identification profile applied by DeidentifyDicom.
+message DeidentifyOptions {
+  bool keep_dates = 1;
+  bool retain_device_identity = 2;
+}
+
+message DeidentifyRequest {
+  bytes data = 1;
+  DeidentifyOptions options = 2;
+}
+
+message DeidentifyResult {
+  bytes data = 1;
+  repeated string removed_tags = 2;
+  repeated string replaced_tags = 3;
+  int32 total_actions = 4;
+  string error = 5;
+}
+
+message ValidationResult {
+  bool is_valid = 1;
+  bool has_preamble = 2;
+  bool has_dicm_magic = 3;
+  repeated string errors = 4;
+  repeated string missing_required_tags = 5;
+}
+
+message DicomJsonResult {
+  string json = 1;
+  string error = 2;
+}
+
+message JsonInput {
+  string json = 1;
+}
+
+message DicomBytesResult {
+  bytes data = 1;
+  string error = 2;
+}
+
+// A DICOM tag ("0010,0010"), an optionally-parenthesized form ("(0010,0010)"),
+// or a dictionary keyword ("PatientName") to look up.
+message TagQuery {
+  string tag_or_keyword = 1;
+}
+
+message TagInfo {
+  string tag = 1;
+  string keyword = 2;
+  string vr = 3;
+  string name = 4;
+  bool is_retired = 5;
+  bool found = 6;
+}

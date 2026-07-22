@@ -1,0 +1,2 @@
+# Add your Python runtime dependencies here, one per line.
+pydicom==3.0.2
