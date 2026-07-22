@@ -1,0 +1,18 @@
+name: dicom-deid-then-parse
+description: De-identify a DICOM file, then parse the de-identified result's header to confirm PHI is gone.
+nodes:
+    - alias: deidentify
+      package: christiangeorgelucas/dicom-tools@0.1.0
+      node: DeidentifyDicom
+      col: 0
+      row: 0
+    - alias: reparse
+      package: christiangeorgelucas/dicom-tools@0.1.0
+      node: ParseDicomMetadata
+      col: 1
+      row: 0
+edges:
+    - from: deidentify
+      to: reparse
+      adapter:
+        data: data
