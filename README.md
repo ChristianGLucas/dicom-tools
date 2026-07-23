@@ -7,7 +7,7 @@ parsing, geometry inspection, and PHI de-identification. Wraps
 [pydicom](https://github.com/pydicom/pydicom) (MIT, zero required
 dependencies).
 
-Built for the [Axiom](https://axiom.dev) marketplace, handle
+Built for the [Axiom](https://axiomide.com) marketplace, handle
 `christiangeorgelucas`.
 
 ## Scope
