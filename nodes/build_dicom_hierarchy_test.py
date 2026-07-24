@@ -41,12 +41,16 @@ def test_build_dicom_hierarchy_skips_bad_file_reports_error():
     assert len(result.studies) == 1
 
 
-def test_build_dicom_hierarchy_over_file_cap_returns_error():
+def test_build_dicom_hierarchy_large_batch_does_not_crash():
+    # No platform-duplicated size/count cap in this node -- payload size and
+    # memory are the platform's job. Confirm a batch far larger than the old
+    # 200-file cap still groups correctly instead of raising or truncating.
     ax = DicomTestContext()
-    from nodes._dicom_common import MAX_BATCH_FILES
-
-    files = [build_ct_fixture(sop_uid=f"1.2.3.{i}") for i in range(MAX_BATCH_FILES + 1)]
+    n = 500
+    files = [build_ct_fixture(sop_uid=f"1.2.3.{i}") for i in range(n)]
     result = build_dicom_hierarchy(ax, DicomFileList(files=files))
-    assert len(result.errors) == 1
-    assert "cap" in result.errors[0]
-    assert len(result.studies) == 0
+    assert list(result.errors) == []
+    assert result.files_processed == n
+    assert len(result.studies) == 1
+    assert len(result.studies[0].series) == 1
+    assert len(result.studies[0].series[0].instances) == n

@@ -2,7 +2,7 @@ import pydicom
 
 from gen.messages_pb2 import JsonInput, DicomBytesResult
 from gen.axiom_context import AxiomContext
-from nodes._dicom_common import save_dataset_bytes, MAX_JSON_BYTES
+from nodes._dicom_common import save_dataset_bytes
 
 
 def convert_json_to_dicom(ax: AxiomContext, input: JsonInput) -> DicomBytesResult:
@@ -15,10 +15,6 @@ def convert_json_to_dicom(ax: AxiomContext, input: JsonInput) -> DicomBytesResul
     json_str = input.json
     if not json_str:
         return DicomBytesResult(error="empty input: no JSON provided")
-    if len(json_str.encode("utf-8")) > MAX_JSON_BYTES:
-        return DicomBytesResult(
-            error=f"input exceeds {MAX_JSON_BYTES} byte cap"
-        )
 
     try:
         ds = pydicom.Dataset.from_json(json_str)

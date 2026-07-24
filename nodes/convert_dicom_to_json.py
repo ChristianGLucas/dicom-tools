@@ -2,8 +2,6 @@ from gen.messages_pb2 import DicomFile, DicomJsonResult
 from gen.axiom_context import AxiomContext
 from nodes._dicom_common import DicomLoadError, load_dataset
 
-MAX_JSON_OUTPUT_BYTES = 8 * 1024 * 1024
-
 
 def _bulk_data_handler(elem):
     # Large binary elements (pixel data, etc.) are never inlined into the
@@ -32,8 +30,4 @@ def convert_dicom_to_json(ax: AxiomContext, input: DicomFile) -> DicomJsonResult
     except Exception as exc:
         return DicomJsonResult(error=f"failed to convert dataset to JSON: {exc}")
 
-    if len(json_str.encode("utf-8")) > MAX_JSON_OUTPUT_BYTES:
-        return DicomJsonResult(
-            error=f"resulting JSON exceeds {MAX_JSON_OUTPUT_BYTES} byte cap"
-        )
     return DicomJsonResult(json=json_str)

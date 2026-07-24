@@ -1,11 +1,6 @@
 from gen.messages_pb2 import DicomFileList, DicomHierarchy
 from gen.axiom_context import AxiomContext
-from nodes._dicom_common import (
-    DicomLoadError,
-    load_dataset,
-    MAX_BATCH_FILES,
-    MAX_BATCH_TOTAL_BYTES,
-)
+from nodes._dicom_common import DicomLoadError, load_dataset
 
 
 def build_dicom_hierarchy(ax: AxiomContext, input: DicomFileList) -> DicomHierarchy:
@@ -14,25 +9,10 @@ def build_dicom_hierarchy(ax: AxiomContext, input: DicomFileList) -> DicomHierar
     StudyDate/StudyDescription, SeriesNumber/SeriesDescription/Modality,
     InstanceNumber), the way a PACS worklist would. Files that fail to parse
     (or lack a StudyInstanceUID) are skipped and reported by index in
-    `errors` rather than aborting the whole batch. Capped at 200 files and
-    25 MiB of total input bytes per call -- an over-cap request returns a
-    structured error listing the cap that was hit instead of allocating
-    unbounded memory.
+    `errors` rather than aborting the whole batch.
     """
     files = list(input.files)
     out = DicomHierarchy()
-
-    if len(files) > MAX_BATCH_FILES:
-        out.errors.append(
-            f"batch exceeds {MAX_BATCH_FILES}-file cap (got {len(files)} files)"
-        )
-        return out
-    total_bytes = sum(len(f) for f in files)
-    if total_bytes > MAX_BATCH_TOTAL_BYTES:
-        out.errors.append(
-            f"batch exceeds {MAX_BATCH_TOTAL_BYTES}-byte total cap (got {total_bytes} bytes)"
-        )
-        return out
 
     # study_uid -> {"date":.., "desc":.., "series": {series_uid -> {...}}}
     studies = {}

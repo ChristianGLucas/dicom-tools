@@ -18,13 +18,13 @@ from pydicom.multival import MultiValue
 from pydicom.valuerep import PersonName
 
 # ---------------------------------------------------------------------------
-# Input-size caps (input -> cost bound, enforced before any parsing/allocation)
+# Domain-shape bound: not a payload-size cap. Payload size, memory, and DoS
+# are the platform's job (ingress/gateway/sidecar limits + sandboxed
+# execution) -- this package does not duplicate that enforcement. This
+# constant only bounds how many *reported* elements a single response
+# message carries, independent of input size.
 # ---------------------------------------------------------------------------
-MAX_FILE_BYTES = 8 * 1024 * 1024       # single-file nodes
-MAX_BATCH_FILES = 200                   # BuildDicomHierarchy file count
-MAX_BATCH_TOTAL_BYTES = 25 * 1024 * 1024  # BuildDicomHierarchy total bytes
 MAX_ELEMENTS_REPORTED = 2000            # cap on flat top-level elements returned
-MAX_JSON_BYTES = 8 * 1024 * 1024        # ConvertJsonToDicom input cap
 
 
 class DicomLoadError(Exception):
@@ -43,10 +43,6 @@ def load_dataset(data: bytes) -> pydicom.Dataset:
     """
     if not data:
         raise DicomLoadError("empty input: no bytes provided")
-    if len(data) > MAX_FILE_BYTES:
-        raise DicomLoadError(
-            f"input exceeds {MAX_FILE_BYTES} byte cap (got {len(data)} bytes)"
-        )
     try:
         ds = pydicom.dcmread(io.BytesIO(data), force=True)
     except Exception as exc:  # pydicom can raise many different exception types
